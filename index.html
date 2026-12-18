@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#59141C">
+<title>Звіт — Навантаження викладача</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --burgundy:#59141C;--gold:#E2D086;--graphite:#3A3238;
+  --blue:#F0F5FA;--gray:#D1D5DB;--black:#111111;
+  --muted:#667085;--success:#18794e;--danger:#b42318;
+  --radius:10px;--shadow:0 2px 10px rgba(17,17,17,.06)
+}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fa;color:var(--black);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--burgundy);color:white;padding:22px 16px}
+.head{max-width:980px;margin:auto}
+.kicker{color:var(--gold);font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+h1{font-size:clamp(1.35rem,4vw,2rem);line-height:1.2;margin:7px 0 8px}
+header p{margin:0;color:#f7edf0}
+main{max-width:980px;margin:22px auto;padding:0 14px 40px}
+.notice{background:#fff8df;border:1px solid #ead99a;border-radius:var(--radius);padding:12px 14px;margin-bottom:16px}
+.card{background:white;border:1px solid var(--gray);border-radius:var(--radius);padding:18px;margin:14px 0;box-shadow:var(--shadow)}
+h2{color:var(--burgundy);font-size:1.2rem;margin:0 0 14px}
+p.help{color:var(--muted);font-size:.9rem;margin:5px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+label{font-weight:650;font-size:.92rem}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid #aeb5bf;border-radius:8px;background:white;color:var(--black)}
+input:focus{outline:3px solid rgba(226,208,134,.55);border-color:var(--burgundy)}
+
+/* Картка предмета: бордова межа зверху, як у шапці */
+.subject{background:white;border:1px solid var(--gray);border-top:4px solid var(--burgundy);border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+.subjecthead{display:flex;align-items:flex-end;gap:10px;margin-bottom:14px}
+.subjecthead .field{flex:1}
+
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:520px}
+th,td{padding:6px 8px;text-align:left;vertical-align:middle;border-bottom:none}
+th{font-size:.85rem;color:#555;font-weight:650;background:#fafbfc;border-bottom:1px solid #e5e7eb}
+th.num,td.num{width:120px;text-align:center}
+td.act{width:48px;text-align:center}
+td input{padding:7px 9px}
+td.diff{font-weight:700;text-align:center}
+.pos{color:var(--success)}
+.neg{color:var(--danger)}
+tfoot td{font-weight:700;background:#f9fafb;border-top:2px solid var(--graphite);border-bottom:none}
+
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0;align-items:center}
+button{font:inherit;font-weight:700;border-radius:8px;padding:10px 16px;cursor:pointer}
+.primary{background:var(--burgundy);color:var(--gold);border:1px solid var(--burgundy)}
+.secondary{background:white;color:var(--burgundy);border:1px solid var(--burgundy)}
+.ghost{background:#f3f4f6;color:var(--graphite);border:1px solid var(--gray)}
+.small{padding:6px 12px;font-size:.88rem}
+.danger{background:white;color:var(--danger);border:1px solid #f1b5ae}
+.danger:hover{background:#fef3f2}
+.rowdel{padding:4px 9px;font-size:.9rem}
+.subbtn{margin-top:10px}
+.status{font-size:.88rem;color:var(--success)}
+.total-card{border-left:5px solid var(--burgundy)}
+.grand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;text-align:center}
+.grand div{background:var(--blue);border-radius:var(--radius);padding:12px}
+.grand span{display:block;font-size:.82rem;color:var(--muted)}
+.grand strong{font-size:1.4rem;color:var(--graphite)}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:18px}
+
+@media(max-width:640px){
+  main{margin:12px auto}
+  .card{padding:14px}
+  .grid{grid-template-columns:1fr}
+  .subjecthead{flex-direction:column;align-items:stretch}
+  .actions button{flex:1 1 100%}
+  .grand{grid-template-columns:1fr}
+}
+@media print{
+  body{background:white;font-size:11pt}
+  header{padding:14px 18px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  main{max-width:none;margin:0;padding:8px}
+  .card,.subject{box-shadow:none;break-inside:avoid;padding:12px;margin:9px 0}
+  .no-print,.actions,footer,.subjecthead .danger,.rowdel,.subbtn{display:none!important}
+  input{border:0;border-bottom:1px solid #aaa;border-radius:0;padding:4px 0;background:transparent}
+  table{min-width:0}
+  .notice,.subject{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="head">
+    <div class="kicker">Полтавський фаховий кооперативний коледж</div>
+    <h1>Звіт про виконання навантаження викладача</h1>
+    <p>Фактичні та планові години за предметами і групами</p>
+  </div>
+</header>
+
+<main>
+  <div class="notice no-print"><strong>Як працювати:</strong> вкажіть викладача, далі додайте предмет і для нього групи з фактичними та плановими годинами. Різниця рахується автоматично. Чернетка зберігається в цьому браузері.</div>
+
+  <section class="card">
+    <h2>1. Відомості про звіт</h2>
+    <div class="grid">
+      <div class="field"><label for="teacher">Прізвище та ім'я викладача</label><input id="teacher" data-save placeholder="Введіть ПІБ"></div>
+      <div class="field"><label for="period">Навчальний період</label><input id="period" data-save placeholder="Наприклад, 2026/2027, I семестр"></div>
+      <div class="field"><label for="reportDate">Дата складання</label><input id="reportDate" type="date" data-save></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Навантаження за предметами</h2>
+    <p class="help">Для кожного предмету додайте групи кнопкою «Додати групу».</p>
+    <div id="subjects"></div>
+    <button class="secondary small no-print" id="addSubject" type="button">+ Додати предмет</button>
+  </section>
+
+  <section class="card total-card">
+    <h2>3. Підсумок</h2>
+    <div class="grand">
+      <div><span>Усього по факту, год</span><strong id="grandActual">0</strong></div>
+      <div><span>Усього по плану, год</span><strong id="grandPlanned">0</strong></div>
+      <div><span>Різниця, год</span><strong id="grandDiff">0</strong></div>
+    </div>
+  </section>
+
+  <div class="actions no-print">
+    <button class="primary" id="exportBtn" type="button">Завантажити xlsx</button>
+    <button class="secondary" id="printBtn" type="button">Друк / PDF</button>
+    <button class="ghost" id="clearBtn" type="button">Очистити форму</button>
+    <span class="status" id="status" aria-live="polite"></span>
+  </div>
+
+  <footer>Полтавський фаховий кооперативний коледж · Звіт про навантаження</footer>
+</main>
+
+<script>
+(function(){
+  const STORE = 'pkk_workload_groups_v3';
+  const $ = id => document.getElementById(id);
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const newGroup = () => ({ id: uid(), group: '', actual: 0, planned: 0 });
+  const newSubject = () => ({ id: uid(), name: '', groups: [newGroup()] });
+
+  let subjects = [newSubject()];
+
+  function esc(v){
+    return String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function num(v){
+    const n = parseFloat(String(v).replace(',', '.'));
+    return isFinite(n) ? n : 0;
+  }
+  function fmt(n){
+    return Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString();
+  }
+  function diffClass(d){
+    return d > 0 ? 'pos' : d < 0 ? 'neg' : '';
+  }
+
+  function subjectCard(s, si){
+    const sA = s.groups.reduce((x, g) => x + g.actual, 0);
+    const sP = s.groups.reduce((x, g) => x + g.planned, 0);
+    const sD = sA - sP;
+
+    const rowsHtml = s.groups.map((g, gi) => {
+      const d = g.actual - g.planned;
+      return `
+        <tr>
+          <td><input data-s="${si}" data-g="${gi}" data-gf="group" value="${esc(g.group)}" placeholder="Наприклад, ТМ-21"></td>
+          <td class="num"><input type="number" step="0.5" min="0" data-s="${si}" data-g="${gi}" data-gf="actual" value="${g.actual}"></td>
+          <td class="num"><input type="number" step="0.5" min="0" data-s="${si}" data-g="${gi}" data-gf="planned" value="${g.planned}"></td>
+          <td class="num diff ${diffClass(d)}">${fmt(d)}</td>
+          <td class="act"><button class="danger rowdel" data-act="delGroup" data-s="${si}" data-g="${gi}" title="Видалити групу">✕</button></td>
+        </tr>`;
+    }).join('');
+
+    return `
+      <div class="subject">
+        <div class="subjecthead">
+          <div class="field">
+            <label for="sn-${si}">Назва предмету</label>
+            <input id="sn-${si}" data-s="${si}" data-sf="name" value="${esc(s.name)}" placeholder="Введіть назву предмету">
+          </div>
+          <button class="danger small" data-act="delSubject" data-s="${si}">Видалити предмет</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Група</th>
+                <th class="num">По факту, год</th>
+                <th class="num">По плану, год</th>
+                <th class="num">Різниця</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+            <tfoot>
+              <tr>
+                <td>Разом по предмету</td>
+                <td class="num">${fmt(sA)}</td>
+                <td class="num">${fmt(sP)}</td>
+                <td class="num diff ${diffClass(sD)}">${fmt(sD)}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <button class="secondary small subbtn no-print" data-act="addGroup" data-s="${si}">+ Додати групу</button>
+      </div>`;
+  }
+
+  function render(){
+    $('subjects').innerHTML = subjects.map((s, si) => subjectCard(s, si)).join('');
+    updateGrand();
+    save(false);
+  }
+
+  function updateGrand(){
+    const gA = subjects.reduce((x, s) => x + s.groups.reduce((y, g) => y + g.actual, 0), 0);
+    const gP = subjects.reduce((x, s) => x + s.groups.reduce((y, g) => y + g.planned, 0), 0);
+    const gd = gA - gP;
+    $('grandActual').textContent = fmt(gA);
+    $('grandPlanned').textContent = fmt(gP);
+    $('grandDiff').textContent = fmt(gd);
+    $('grandDiff').className = diffClass(gd);
+  }
+
+  function save(show){
+    try{
+      localStorage.setItem(STORE, JSON.stringify({
+        subjects,
+        meta: { teacher: $('teacher').value, period: $('period').value, reportDate: $('reportDate').value }
+      }));
+      if(show) $('status').textContent = 'Чернетку збережено на цьому пристрої.';
+    }catch(e){
+      $('status').textContent = 'Не вдалося зберегти чернетку локально.';
+    }
+  }
+
+  function restore(){
+    try{
+      const raw = localStorage.getItem(STORE);
+      if(!raw) return;
+      const data = JSON.parse(raw);
+      if(Array.isArray(data.subjects) && data.subjects.length) subjects = data.subjects;
+      if(data.meta){
+        $('teacher').value = data.meta.teacher || '';
+        $('period').value = data.meta.period || '';
+        $('reportDate').value = data.meta.reportDate || '';
+      }
+    }catch(e){
+      $('status').textContent = 'Не вдалося відновити чернетку.';
+    }
+  }
+
+  // Введення оновлює дані та підсумки без перерисовки, фокус не губиться
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if(el.dataset.sf === 'name'){
+      subjects[Number(el.dataset.s)].name = el.value;
+    } else if(el.dataset.gf){
+      const si = Number(el.dataset.s);
+      const g = subjects[si].groups[Number(el.dataset.g)];
+      if(el.dataset.gf === 'group') g.group = el.value;
+      else g[el.dataset.gf] = num(el.value);
+      // Перерахунок лише для картки, де змінилось значення
+      const card = el.closest('.subject');
+      const sA = subjects[si].groups.reduce((x, y) => x + y.actual, 0);
+      const sP = subjects[si].groups.reduce((x, y) => x + y.planned, 0);
+      const rowDiff = el.closest('tr').querySelector('.diff');
+      const d = g.actual - g.planned;
+      rowDiff.textContent = fmt(d);
+      rowDiff.className = 'num diff ' + diffClass(d);
+      const foot = card.querySelectorAll('tfoot td');
+      foot[0].textContent = fmt(sA);
+      foot[1].textContent = fmt(sP);
+      foot[2].textContent = fmt(sA - sP);
+      foot[2].className = 'num diff ' + diffClass(sA - sP);
+    }
+    updateGrand();
+    save(false);
+  });
+
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if(!btn) return;
+    const si = Number(btn.dataset.s);
+    const gi = Number(btn.dataset.g);
+    switch(btn.dataset.act){
+      case 'addGroup':
+        subjects[si].groups.push(newGroup());
+        render();
+        break;
+      case 'delGroup':
+        subjects[si].groups.splice(gi, 1);
+        if(subjects[si].groups.length === 0) subjects[si].groups.push(newGroup());
+        render();
+        break;
+      case 'delSubject':
+        if(!confirm('Видалити предмет разом з його групами?')) return;
+        subjects.splice(si, 1);
+        if(subjects.length === 0) subjects.push(newSubject());
+        render();
+        break;
+    }
+  });
+
+  $('addSubject').addEventListener('click', () => {
+    subjects.push(newSubject());
+    render();
+    const inputs = document.querySelectorAll('[data-sf="name"]');
+    if(inputs.length) inputs[inputs.length - 1].focus();
+  });
+
+  $('exportBtn').addEventListener('click', () => {
+    const hasData = subjects.some(s => s.name || s.groups.some(g => g.group || g.actual || g.planned));
+    if(!hasData){ alert('Немає даних для експорту.'); return; }
+
+    const data = [];
+    data.push(['Викладач', $('teacher').value]);
+    data.push(['Період', $('period').value]);
+    data.push(['Дата складання', $('reportDate').value]);
+    data.push([]);
+    data.push(['Предмет', 'Група', 'По факту, год', 'По плану, год', 'Різниця']);
+
+    const subtotalRefs = [];
+    let gA = 0, gP = 0;
+
+    subjects.forEach(s => {
+      if(s.groups.length === 0) return;
+      const first = data.length + 1;
+      s.groups.forEach((g, idx) => {
+        const n = data.length + 1;
+        data.push([
+          idx === 0 ? s.name : '',
+          g.group,
+          g.actual,
+          g.planned,
+          { t: 'n', f: `C${n}-D${n}`, v: g.actual - g.planned }
+        ]);
+      });
+      const last = data.length;
+      const sA = s.groups.reduce((x, g) => x + g.actual, 0);
+      const sP = s.groups.reduce((x, g) => x + g.planned, 0);
+      gA += sA; gP += sP;
+      const n = data.length + 1;
+      data.push([
+        'Разом по предмету' + (s.name ? ': ' + s.name : ''),
+        '',
+        { t: 'n', f: `SUM(C${first}:C${last})`, v: sA },
+        { t: 'n', f: `SUM(D${first}:D${last})`, v: sP },
+        { t: 'n', f: `C${n}-D${n}`, v: sA - sP }
+      ]);
+      subtotalRefs.push(n);
+    });
+
+    const n = data.length + 1;
+    data.push([
+      'Усього',
+      '',
+      { t: 'n', f: subtotalRefs.map(r => `C${r}`).join('+') || '0', v: gA },
+      { t: 'n', f: subtotalRefs.map(r => `D${r}`).join('+') || '0', v: gP },
+      { t: 'n', f: `C${n}-D${n}`, v: gA - gP }
+    ]);
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    ws['!cols'] = [{ wch: 36 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 14 }];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Навантаження');
+    const date = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `navantazhennia_${date}.xlsx`);
+  });
+
+  $('printBtn').addEventListener('click', () => { save(false); window.print(); });
+
+  $('clearBtn').addEventListener('click', () => {
+    if(!confirm('Очистити всі дані та збережену чернетку?')) return;
+    localStorage.removeItem(STORE);
+    subjects = [newSubject()];
+    $('teacher').value = '';
+    $('period').value = '';
+    $('reportDate').value = new Date().toISOString().slice(0, 10);
+    render();
+    $('status').textContent = 'Форму очищено.';
+  });
+
+  if(!$('reportDate').value) $('reportDate').value = new Date().toISOString().slice(0, 10);
+  restore();
+  render();
+})();
+</script>
+</body>
+</html>
